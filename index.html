@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fourth and Long</title>
+<meta name="claude:search" content="An American football video game played in the browser. Pick a team, call plays, throw to numbered receivers, run the ball, kick field goals and play defense against the computer across four quarters. Shown from behind the players on a sunny autumn stadium field with a varsity-style scoreboard. An arcade gridiron sports game for keyboard, mouse or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Graduate&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="field" aria-label="Football field"></canvas>
+
+<header id="hud" hidden>
+  <div class="board">
+    <div class="team" id="t0"><b></b><i></i><span class="to" aria-label="Timeouts left"></span></div>
+    <div class="team" id="t1"><b></b><i></i><span class="to" aria-label="Timeouts left"></span></div>
+    <div class="clock"><b id="clock">3:00</b><span id="quarter">1st</span></div>
+    <div class="down"><b id="down">1st &amp; 10</b><span id="spot"></span></div>
+  </div>
+  <div class="tools">
+    <button id="mute" type="button">Sound on</button>
+    <button id="pause" type="button">Pause</button>
+  </div>
+</header>
+
+<div id="banner" role="status" hidden><b></b><span></span></div>
+<p id="hint" hidden></p>
+<div id="stamina" hidden><i></i></div>
+
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button id="bTurbo" type="button">Sprint</button>
+  <button id="bSwap" type="button">Switch</button>
+  <button id="bAct" type="button">Snap</button>
+</div>
+
+<section id="call" class="panel" hidden>
+  <div class="head"><h2 id="callTitle"></h2><div id="extras"></div></div>
+  <div id="cards"></div>
+</section>
+
+<section id="title" class="screen">
+  <div class="sheet">
+    <h1>Fourth and Long</h1>
+    <h2 id="youLabel">Your team</h2>
+    <div class="teams" id="you" role="radiogroup" aria-labelledby="youLabel"></div>
+    <h2 id="themLabel">Opponent</h2>
+    <div class="teams" id="them" role="radiogroup" aria-labelledby="themLabel"></div>
+    <div class="opts">
+      <label for="level">Difficulty<select id="level"><option value="0">Rookie</option><option value="1">Pro</option><option value="2">All-pro</option></select></label>
+      <label for="length">Quarter length<select id="length"><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label>
+    </div>
+    <button id="play" class="go" type="button">Kick off</button>
+    <details>
+      <summary>How to play</summary>
+      <dl id="keys"></dl>
+    </details>
+  </div>
+</section>
+
+<section id="paused" class="screen" hidden>
+  <div class="sheet">
+    <h1>Paused</h1>
+    <dl id="keys2"></dl>
+    <button id="resume" class="go" type="button">Resume</button>
+    <button id="quit" class="plain" type="button">Quit to team select</button>
+  </div>
+</section>
+
+<section id="final" class="screen" hidden>
+  <div class="sheet">
+    <h1 id="finalTitle"></h1>
+    <table id="box"></table>
+    <table id="stats"></table>
+    <button id="again" class="go" type="button">Rematch</button>
+    <button id="change" class="plain" type="button">Change teams</button>
+  </div>
+</section>
+
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
