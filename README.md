@@ -25,7 +25,8 @@ Penalties, kick returns (kickoffs start at the 30, punts are fair caught) and on
 ## Code
 
 - `js/sim.js`: rules, playbook, player movement and the computer coach. No DOM.
-- `js/render.js`: the canvas renderer.
+- `js/render.js`: the canvas renderer: camera, stadium, field and ball.
+- `js/player.js`: player poses and animation.
 - `js/main.js`: input, screens and game flow.
 - `js/audio.js`: synthesized sound.
 

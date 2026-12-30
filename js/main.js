@@ -375,11 +375,16 @@
   function kickPress() {
     if (!kick.user) return;
     if (kick.stage === 'aim') { kick.aim = kickAim(); kick.stage = 'power'; kick.t = 0; Sfx.play('click'); }
-    else if (kick.stage === 'power' && kick.t > 0.15) { kick.power = kickPower(); launchKick(); }
+    else if (kick.stage === 'power' && kick.t > 0.15) { kick.power = kickPower(); runUp(); }
     refreshHint();
   }
+  const RUN_UP = 0.45; // seconds from the last press to the foot meeting the ball
+  function runUp() {
+    kick.stage = 'run'; kick.t = 0; $('banner').hidden = true;
+    kick.start = { x: play.qb.x, y: play.qb.y };
+  }
   function launchKick() {
-    kick.stage = 'fly'; kick.t = 0; Sfx.play('kick'); $('banner').hidden = true;
+    kick.stage = 'fly'; kick.t = 0; Sfx.play('kick');
     kick.from = { ...kick.ball };
     if (kick.kind === 'punt') {
       kick.net = game.punt(kick.power);
@@ -392,9 +397,16 @@
   function stepKick(dt) {
     kick.t += dt;
     const k = play.qb;
-    if (kick.stage === 'wait' && kick.t > 1.5) launchKick();
+    if (kick.stage === 'wait' && kick.t > 1.1) runUp();
+    if (kick.stage === 'run') {
+      const spot = { x: play.ballX - 0.35, y: kick.los - kick.back - 0.45 }, u = Math.min(1, kick.t / RUN_UP);
+      k.x = kick.start.x + (spot.x - kick.start.x) * u; k.y = kick.start.y + (spot.y - kick.start.y) * u;
+      k.vx = (spot.x - kick.start.x) / RUN_UP; k.vy = (spot.y - kick.start.y) / RUN_UP;
+      if (u >= 1) launchKick();
+      return;
+    }
     if (kick.stage !== 'fly') return;
-    if (kick.t < 0.3) { k.y += dt * 6; k.x += dt * 4; k.vy = 5; k.phase += dt * 12; } else k.vy = 0;
+    k.vx *= 1 - 7 * dt; k.vy *= 1 - 7 * dt; k.x += k.vx * dt; k.y += k.vy * dt;
     const u = Math.min(1, kick.t / kick.dur);
     kick.ball = { x: kick.from.x + kick.side * u, y: kick.from.y + kick.dist * u, z: 0.3 + 4 * kick.peak * u * (1 - u) };
     if (u < 1) return;
@@ -519,7 +531,7 @@
     let focus;
     if (mode === 'kick' || (kick && mode === 'result')) {
       const b = kick.ball;
-      focus = { x: b.x, y: Math.min(kick.stage === 'aim' || kick.stage === 'power' || kick.stage === 'wait' ? kick.los - kick.back + 5 : kick.los - kick.back + 5 + (b.y - kick.from.y) * 0.25, 106), high: 8.5 + b.z * 0.6 };
+      focus = { x: b.x, y: Math.min(kick.stage === 'aim' || kick.stage === 'power' || ['wait', 'run'].includes(kick.stage) ? kick.los - kick.back + 5 : kick.los - kick.back + 5 + (b.y - kick.from.y) * 0.25, 106), high: 8.5 + b.z * 0.6 };
     } else {
       const b = play.phase === 'pre' ? { x: play.ballX, y: play.los } : play.ball;
       const back = R.flip ? -1 : 1;
@@ -549,16 +561,21 @@
     if (f && f.target) R.target({ x: f.tx, y: f.ty }, '#ffd21f');
     for (const { p, post } of list) {
       if (post) { R.post(120); continue; }
+      const kicker = kick && p === play.qb, inHand = kicker && kick.kind === 'punt' && !['fly', 'done'].includes(kick.stage);
       R.player(p, kits[p.side], {
+        play,
+        kick: kicker ? { swing: ['fly', 'done'].includes(kick.stage) ? kick.t : kick.stage === 'run' ? kick.t - RUN_UP : -9, holdsBall: inHand } : null,
+        holder: kick?.kind === 'fg' && p === play.rb,
         ring: mode === 'play' && p === play.ctl ? '#ffd21f' : null,
-        ball: !kick && p === play.carrier && play.phase !== 'pre',
+        ball: inHand || (!kick && p === play.carrier && play.phase !== 'pre'),
         stance: play.phase === 'pre' && ['ol', 'dl'].includes(p.role) && !(kick && kick.stage === 'fly'),
         reach: f && ((f.target === p && f.T - f.t < 0.35) || (p.side === 'd' && f.T - f.t < 0.2 && Math.hypot(p.x - f.tx, p.y - f.ty) < 2)),
         skin: SKIN[p.num % 5],
       });
     }
-    if (kick) R.looseBall(kick.ball, kick.stage === 'fly' ? time * 14 : Math.PI / 2);
-    else if (!play.carrier || play.phase === 'pre') R.looseBall(play.ball, f ? -0.6 : Math.PI / 2);
+    if (kick) { if (kick.kind === 'fg' || ['fly', 'done'].includes(kick.stage)) R.looseBall(kick.ball, kick.stage === 'fly' ? time * 14 : Math.PI / 2); }
+    else if (f) R.flyingBall(play.ball, f);
+    else if (!play.carrier || play.phase === 'pre') R.looseBall(play.ball, Math.PI / 2);
 
     badges = [];
     if (mode === 'play' && play.user === 'o' && play.off.type === 'pass' && !f && play.carrier === play.qb && play.phase !== 'dead' && play.qb.y < play.los + 0.3) {

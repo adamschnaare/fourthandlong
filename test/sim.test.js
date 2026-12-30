@@ -57,6 +57,29 @@ test('field goals need distance and aim', () => {
   assert.equal(resolveKick(50, 0, 1).good, false);
 });
 
+test('a throw winds up first, and the ball cannot be thrown twice', () => {
+  const p = new Play({ los: 40, off: OFFENSE.find((o) => o.id === 'curls'), def: DEFENSE[0], user: 'o' });
+  p.snap();
+  while (p.t < 0.5) p.step(1 / 60);
+  assert.equal(p.throwTo(0, false), true);
+  assert.equal(p.throwTo(1, false), false);
+  p.step(Play.WINDUP / 2);
+  assert.equal(p.pass, null);
+  p.step(Play.WINDUP);
+  assert.equal(p.pass.target, p.rec[0]);
+});
+
+test('a throw called while scrambling forward still comes out', () => {
+  for (let i = 0; i < 40; i++) {
+    const p = new Play({ los: 40, off: OFFENSE.find((o) => o.id === 'verts'), def: DEFENSE[1], user: 'o' });
+    p.snap();
+    while (p.phase === 'live' && p.qb.y < p.los - 0.2) p.step(1 / 60, { x: 0, y: 1 });
+    if (!p.throwTo(3, false)) continue;
+    while (p.wind && p.phase === 'live') p.step(1 / 60, { x: 0, y: 1 });
+    assert.ok(p.pass || p.result.type === 'sack' || p.result.type === 'tackle');
+  }
+});
+
 test('every play against every defense ends', () => {
   for (const off of OFFENSE) for (const def of DEFENSE) for (const los of [11, 60, 108]) {
     const p = new Play({ los, off, def });

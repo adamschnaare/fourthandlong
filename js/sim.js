@@ -43,6 +43,8 @@
 
   // ---------------------------------------------------------------- one play
   class Play {
+    static WINDUP = 0.2; // seconds from calling for a throw to the ball leaving the hand
+
     // opts: los, ballX, off, def, user ('o' | 'd' | null), offMul, defMul, offReact, defReact
     constructor(opts) {
       Object.assign(this, { ballX: WIDTH / 2, user: null, offMul: 1, defMul: 1, offReact: 1, defReact: 1 }, opts);
@@ -54,6 +56,7 @@
       this.result = null;
       this.carrier = null;
       this.pass = null;
+      this.wind = null; // a throw being wound up: { i, lob, t }, where i is null for a throwaway
       this.handedOff = false;
       this.side = 'o'; // side currently holding the ball
       this.stamina = 1;
@@ -142,7 +145,7 @@
       this.emit('snap');
     }
     canThrow() {
-      return this.phase === 'live' && this.off.type === 'pass' && this.carrier === this.qb && !this.pass &&
+      return this.phase === 'live' && this.off.type === 'pass' && this.carrier === this.qb && !this.pass && !this.wind &&
         this.qb.y < this.los + 0.3 && this.t > (this.off.fake ? 0.75 : 0.25);
     }
 
@@ -177,8 +180,19 @@
     }
 
     throwTo(i, lob) {
+      if (!this.canThrow() || !this.rec[i] || !this.rec[i].route) return false;
+      this.wind = { i, lob, t: Play.WINDUP };
+      return true;
+    }
+    throwAway() {
+      if (this.canThrow()) this.wind = { i: null, lob: true, t: Play.WINDUP };
+    }
+    // The ball leaves the hand. Aim is worked out now, not when the wind-up began.
+    throwBall() {
+      const { i, lob } = this.wind;
+      this.wind = null;
+      if (i === null) return this.launch(this.qb.x < WIDTH / 2 ? -5 : WIDTH + 5, this.los + 9, 1.1, true, null);
       const r = this.rec[i];
-      if (!this.canThrow() || !r || !r.route) return false;
       const speed = lob ? 17 : 26;
       let T = dist(this.qb, r) / speed, spot;
       for (let k = 0; k < 4; k++) {
@@ -189,11 +203,6 @@
       const moving = Math.hypot(this.qb.vx, this.qb.vy) / 7;
       const err = 0.2 + dist(this.qb, spot) * 0.016 + pressure * 0.22 + moving * 0.35;
       this.launch(clamp(spot.x + gauss() * err, 0.6, WIDTH - 0.6), Math.min(spot.y + gauss() * err, 119.3), T, lob, r);
-      return true;
-    }
-    throwAway() {
-      if (!this.canThrow()) return;
-      this.launch(this.qb.x < WIDTH / 2 ? -5 : WIDTH + 5, this.los + 9, 1.1, true, null);
     }
     launch(tx, ty, T, lob, target) {
       this.pass = { x0: this.qb.x, y0: this.qb.y, tx, ty, T, t: 0, target, peak: (lob ? 2.6 : 0.9) * T * T + (lob ? 1.4 : 0.2), tried: new Set() };
@@ -235,6 +244,10 @@
       this.thinkOffense(dt);
       this.thinkDefense(dt);
       this.steerUser(inp, dt);
+      if (this.wind) {
+        this.qb.mvx = this.qb.mvy = 0; // he plants his feet to throw
+        if ((this.wind.t -= dt) <= 0) this.throwBall();
+      }
       this.blocks(dt);
       for (const p of this.all) this.move(p, dt);
       this.separate();
@@ -411,6 +424,7 @@
       return { m, spot };
     }
     cpuQB(dt) {
+      if (this.wind) return;
       const { qb, los } = this;
       const threat = this.nearest(this.defs, qb, (d) => !d.eng);
       if (threat.d < 4 && threat.p) {

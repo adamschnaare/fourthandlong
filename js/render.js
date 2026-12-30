@@ -61,6 +61,7 @@
     }
 
     begin(dt) {
+      this.dt = Math.min(dt, 0.05);
       const g = this.g;
       this.shake = Math.max(0, this.shake - dt * 2.5);
       this.sx = (Math.random() - 0.5) * this.shake * 14; this.sy = (Math.random() - 0.5) * this.shake * 14;
@@ -176,97 +177,19 @@
       for (const s of [-1, 1]) seg([c + s * 3.08, y, 3.33], [c + s * 3.08, y, up], 0.17);
     }
 
-    // ---------------------------------------------------------------- sprites
-    // kit: { jersey, dark, trim, helmet, pants }
-    player(p, kit, opt) {
-      const v = this.toView(p), q = this.proj(v.x, v.y);
-      if (q.d < 3 || q.x < -90 || q.x > this.w + 90) return;
-      const g = this.g, s = q.s * 1.32; // drawn a little larger than life
-      const f = p.face + (this.flip ? Math.PI : 0);
-      const side = Math.cos(f), away = Math.sin(f); // away > 0: we see his back
-      const speed = Math.hypot(p.vx, p.vy);
-      const run = clamp(speed / 6, 0, 1);
-
-      g.fillStyle = 'rgba(12,40,16,.38)';
-      g.beginPath(); g.ellipse(q.x - s * 0.35, q.y + s * 0.02, s * 0.75, s * 0.2, 0, 0, TAU); g.fill();
-      if (opt.ring) {
-        g.strokeStyle = opt.ring; g.lineWidth = Math.max(2, s * 0.09);
-        g.beginPath(); g.ellipse(q.x, q.y, s * 0.72, s * 0.3, 0, 0, TAU); g.stroke();
-      }
-      g.save();
-      g.translate(q.x, q.y);
-      g.scale(s, -s); // one unit is a yard, up is positive
-      if (p.down) { g.translate(-0.7, 0.28); g.rotate(-Math.PI / 2 * 0.94); }
-      else if (p.dive > 0) { g.translate(0, 0.25); g.rotate(-(side >= 0 ? 1 : -1) * 1.05); }
-      else if (p.stun > 0) g.rotate(-side * 0.4);
-      else g.rotate(-side * run * 0.2);
-      if (p.spin > 0) g.scale(Math.cos(p.spin * 18) || 0.1, 1);
-
-      const limb = (x0, y0, x1, y1, x2, y2, wd, c) => {
-        g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-      };
-      const set = opt.stance && !p.down;
-      const sw = Math.sin(p.phase) * run, hip = set ? 0.62 : 0.88, bob = Math.abs(Math.cos(p.phase)) * 0.06 * run;
-      for (const L of [-1, 1]) {
-        const k = sw * L, foot = k * 0.42 * side + L * 0.17 * (1 - Math.abs(side) * 0.6), lift = Math.max(0, k * (away >= 0 ? 1 : -1)) * 0.36;
-        const kx = L * 0.14 + k * 0.24 * side + (set ? L * 0.1 : 0);
-        limb(L * 0.13, hip + bob, kx, 0.48 + lift * 0.6, foot, 0.2 + lift, 0.22, kit.pants);
-        limb(foot, 0.24 + lift, foot, 0.14 + lift, foot, 0.1 + lift, 0.17, kit.jersey);
-        limb(foot, 0.05 + lift, foot + side * 0.12, 0.05 + lift, foot + side * 0.14, 0.05 + lift, 0.13, '#1c1c1c');
-      }
-      const lean = set ? 0.18 : 0, y0 = hip + bob;
-      const arms = () => {
-        for (const L of [-1, 1]) {
-          const sx = L * 0.36 * (1 - Math.abs(side) * 0.45), sy = y0 + 0.62;
-          const hold = opt.ball && L > 0;
-          let ex = sx + L * 0.12 - sw * L * 0.2 * side, ey = sy - 0.3, hx = ex + side * 0.2, hy = ey - 0.05 + sw * L * 0.18;
-          if (p.eng) { ex = sx + side * 0.2; ey = sy - 0.12; hx = sx * 0.7 + side * 0.5; hy = sy + 0.05; }
-          else if (opt.reach) { ex = sx + L * 0.08; ey = sy + 0.25; hx = sx * 0.6; hy = sy + 0.62; }
-          else if (hold) { ex = sx + 0.1; ey = sy - 0.32; hx = sx - 0.12; hy = ey + 0.06; }
-          else if (set) { hx = sx; hy = 0.42; ey = sy - 0.28; }
-          limb(sx, sy, ex, ey, ex, ey, 0.2, kit.jersey);
-          limb(ex, ey, hx, hy, hx, hy, 0.13, opt.skin);
-          if (hold) this.leather(hx, hy + 0.02, 0.2, 0.7);
-        }
-      };
-      if (away > 0) arms();
-      // Torso with pads
-      const tw = 0.4 - Math.abs(side) * 0.1;
-      g.fillStyle = kit.jersey; g.beginPath();
-      g.moveTo(-0.23, y0 - 0.04); g.lineTo(0.23, y0 - 0.04);
-      g.quadraticCurveTo(tw - 0.04, y0 + 0.35, tw + 0.05, y0 + 0.6);
-      g.quadraticCurveTo(tw, y0 + 0.82, 0.12, y0 + 0.82); g.lineTo(-0.12, y0 + 0.82);
-      g.quadraticCurveTo(-tw, y0 + 0.82, -tw - 0.05, y0 + 0.6);
-      g.quadraticCurveTo(-tw + 0.04, y0 + 0.35, -0.23, y0 - 0.04); g.fill();
-      g.save(); g.clip(); g.fillStyle = kit.dark; g.globalAlpha = 0.55; g.fillRect(-0.6, y0 - 0.1, 0.42, 1.1); g.restore();
-      g.fillStyle = kit.trim; g.fillRect(-0.24, y0 - 0.07, 0.48, 0.07);
-      if (s > 22 && Math.abs(side) < 0.8) {
-        g.save(); g.translate(0, y0 + 0.4); g.scale(0.01, -0.01);
-        g.fillStyle = kit.trim; g.font = '700 44px Graduate, Rockwell, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(p.num, 0, 0); g.restore();
-      }
-      if (away <= 0) arms();
-      // Helmet
-      const hx = side * (0.08 + lean), hy = y0 + 1.02;
-      g.fillStyle = kit.helmet; g.beginPath(); g.ellipse(hx, hy, 0.25, 0.265, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(hx - 0.09, hy - 0.03, 0.16, 0.22, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(hx + 0.1, hy + 0.11, 0.06, 0.05, 0, 0, TAU); g.fill();
-      g.strokeStyle = kit.stripe; g.lineWidth = 0.07; g.beginPath();
-      g.moveTo(hx + side * 0.05, hy + 0.25); g.quadraticCurveTo(hx - side * 0.12, hy, hx - side * 0.1, hy - (away > 0 ? 0.22 : -0.05)); g.stroke();
-      if (away < 0.45) {
-        const fx = hx + side * 0.15;
-        g.fillStyle = opt.skin; g.beginPath(); g.ellipse(fx, hy - 0.06, 0.13, 0.12, 0, 0, TAU); g.fill();
-        g.strokeStyle = '#e9e9e9'; g.lineWidth = 0.035;
-        for (const k of [-0.05, -0.13]) { g.beginPath(); g.moveTo(fx - 0.14, hy + k); g.lineTo(fx + 0.14 + side * 0.05, hy + k); g.stroke(); }
-      }
-      g.restore();
-    }
+    // ---------------------------------------------------------------- ball and markers (players are in player.js)
     leather(x, y, r, a) {
       const g = this.g;
       g.save(); g.translate(x, y); g.rotate(a);
       g.fillStyle = '#7a3b16'; g.beginPath(); g.moveTo(-r, 0); g.quadraticCurveTo(0, r * 1.15, r, 0); g.quadraticCurveTo(0, -r * 1.15, -r, 0); g.fill();
       g.strokeStyle = '#fff'; g.lineWidth = r * 0.13; g.beginPath(); g.moveTo(-r * 0.35, r * 0.12); g.lineTo(r * 0.35, r * 0.12); g.stroke();
       g.restore();
+    }
+    // A thrown ball points along its path on screen, with a slight wobble.
+    flyingBall(b, pass) {
+      const u = Math.min(1, pass.t / pass.T), v = Math.min(1, u + 0.04), at = (k) => this.screenOf({ x: pass.x0 + (pass.tx - pass.x0) * k, y: pass.y0 + (pass.ty - pass.y0) * k }, 1.9 - 0.6 * k + 2 * pass.peak * k * (1 - k));
+      const p = at(u - 0.04), q = at(v);
+      this.looseBall(b, Math.atan2(q.y - p.y, q.x - p.x) + Math.sin(pass.t * 40) * 0.07);
     }
     looseBall(b, spin) {
       const v = this.toView(b), q = this.proj(v.x, v.y, b.z), sh = this.proj(v.x, v.y, 0), g = this.g;
